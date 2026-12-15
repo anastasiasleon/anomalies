@@ -18,16 +18,18 @@ services:
       - postgres
     entrypoint: /bin/sh
     command: -c "sleep 5 && airflow db init && airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com"
-
-  airflow-webserver:
+  
+    airflow-webserver:
     image: apache/airflow:2.7.0
     environment:
       - AIRFLOW__CORE__EXECUTOR=LocalExecutor
       - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
       - AIRFLOW__CORE__DAGS_FOLDER=/opt/airflow/dags
+      - KAGGLE_API_TOKEN=${KAGGLE_API_TOKEN}  
     volumes:
       - ./dags:/opt/airflow/dags
       - ./scripts:/opt/airflow/scripts
+      - ~/.kaggle:/root/.kaggle             
     ports:
       - "8080:8080"
     depends_on:
