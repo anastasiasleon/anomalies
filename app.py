@@ -175,7 +175,6 @@ t0 = df_pred["ts"].min()
 tabs = st.tabs([
     "📊 Обзор и алерты",
     "🎮 Живой поток",
-    "🧠 Модели и метрики",
     "📦 PCAP / Wireshark",
 ])
 
@@ -298,8 +297,7 @@ with tabs[1]:
             }),
             width="stretch", hide_index=True,
         )
-        st.caption("Вклад признаков — приближённая интерпретация (отклонение от нормы × важность модели); "
-                   "полный SHAP заявлен в US-2.4 диплома как следующий шаг.")
+        st.caption("Эти признаки показывают, чем поток отличается от нормы и почему модель пометила его как аномальный.")
     else:
         st.info("Нажмите «▶ Фон», затем любую кнопку атаки — и посмотрите, что поймает модель.")
 
@@ -342,63 +340,9 @@ with tabs[1]:
     )
 
 
-# --- 3. Модели ---------------------------------------------------------------
+# --- 3. PCAP / Wireshark -----------------------------------------------------
 
 with tabs[2]:
-    st.header("Сравнение моделей и метрики")
-    st.caption(
-        "Разделение train/test строго по времени (первые 75% — обучение, последние 25% — тест), "
-        f"fixed seed = {seed}. Это соответствует пользовательской истории US-2.1 диплома."
-    )
-
-    rows = []
-    for key in MODEL_KEYS:
-        m = results[key].metrics
-        rows.append({
-            "Модель": MODEL_TITLES[key],
-            "Accuracy": m["accuracy"],
-            "Precision": m["precision"],
-            "Recall": m["recall"],
-            "F1": m["f1"],
-            "ROC-AUC": m["roc_auc"],
-        })
-    metrics_df = pd.DataFrame(rows)
-    st.dataframe(
-        metrics_df.style.format({c: "{:.3f}" for c in ["Accuracy", "Precision", "Recall", "F1", "ROC-AUC"]}),
-        width="stretch", hide_index=True,
-    )
-
-    c1, c2 = st.columns([0.9, 1.35])
-    with c1:
-        st.pyplot(_plot_confusion(res.confusion), width="stretch")
-        tn, fp, fn, tp = res.confusion.ravel()
-        st.markdown(
-            f"**TN** (норма → норма): {tn}  ·  **FP** (ложная тревога): {fp}  \n"
-            f"**FN** (пропущенная атака): {fn}  ·  **TP** (атака обнаружена): {tp}"
-        )
-        for note in res.notes:
-            st.caption("• " + note)
-    with c2:
-        st.pyplot(_plot_feature_importance(res.feature_importance, f"Важность признаков — {res.title}"),
-                  width="stretch")
-
-    st.subheader("Полнота обнаружения по каждому типу атаки")
-    st.pyplot(_plot_detection_by_type(res.per_class_detection), width="stretch")
-
-    st.subheader("Воспроизводимость")
-    st.code(
-        f"python data/make_demo_data.py\n"
-        f"python tests/test_smoke.py\n"
-        f"streamlit run app.py\n\n"
-        f"seed={seed}, duration={duration}, intensity={intensity}, "
-        f"contamination={contamination}, train={len(res.train_df)}, test={len(res.test_df)}",
-        language="bash",
-    )
-
-
-# --- 4. PCAP / Wireshark -----------------------------------------------------
-
-with tabs[3]:
     st.header("PCAP и признаки потоков (аналог CICFlowMeter)")
     st.markdown(
         "Генератор создаёт **настоящие пакеты** (Ethernet + IPv4 + TCP/UDP + Modbus TCP), "
