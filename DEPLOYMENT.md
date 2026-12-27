@@ -37,14 +37,14 @@ python tests/test_smoke.py
 
 ## Готовый zip-пакет
 
-В корне рабочей папки лежит `boiler-net-guard-deploy.zip` — пакет со всеми файлами:
+В корне рабочей папки лежит `СтоляроваАЛ_ИННм-1-25.zip` — пакет со всеми файлами:
 код приложения, зависимости, данные, `Dockerfile`, `.dockerignore`,
 `notebook_colab.ipynb`, `DEPLOYMENT.md`.
 
 Распаковать и развернуть можно так:
 
 ```bash
-unzip boiler-net-guard-deploy.zip
+unzip СтоляроваАЛ_ИННм-1-25.zip
 cd <каталог после распаковки>
 docker build -t boiler-net-guard .
 docker run -p 8080:8080 boiler-net-guard
