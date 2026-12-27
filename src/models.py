@@ -1,12 +1,11 @@
 """Обучение и оценка моделей обнаружения сетевых аномалий.
 
-Сравниваются четыре подхода, соответствующие статье и дипломной работе:
-  1. Сигнатурно-пороговый baseline;
-  2. Isolation Forest (обучение без учителя на эталоне нормального трафика);
-  3. Random Forest (ансамбль с учителем);
-  4. Градиентный бустинг (лёгкий аналог XGBoost из sklearn).
+Сравниваются три подхода:
+  1. Isolation Forest (обучение без меток по эталону нормального трафика);
+  2. Random Forest (классификация с метками);
+  3. Градиентный бустинг (HistGradientBoosting из sklearn).
 
-Разделение train/test строго по времени (без перемешивания), seed фиксирован.
+Разбиение train/test строго по времени (без перемешивания), seed фиксирован.
 """
 
 from __future__ import annotations
@@ -36,13 +35,12 @@ from sklearn.preprocessing import StandardScaler
 from .features import FEATURE_COLUMNS, RU_FEATURE_NAMES
 from .generator import ATTACK_TYPES
 
-MODEL_KEYS = ["isolation_forest", "random_forest", "gradient_boosting", "signature"]
+MODEL_KEYS = ["isolation_forest", "random_forest", "gradient_boosting"]
 
 MODEL_TITLES = {
     "isolation_forest": "Isolation Forest (без учителя)",
     "random_forest": "Random Forest (с учителем)",
     "gradient_boosting": "Градиентный бустинг (аналог XGBoost)",
-    "signature": "Сигнатурно-пороговый baseline",
 }
 
 SEED = 42
@@ -67,15 +65,6 @@ class ModelResult:
     contamination: float
     notes: list[str] = field(default_factory=list)
 
-
-def signature_predict(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-    """Простое пороговое правило: высокая частота или запись с неизвестного узла."""
-    high_rate = df["flow_packets_per_s"].to_numpy() > 120.0
-    rogue_write = ((df["modbus_fc"].to_numpy() >= 5) & (df["src_role"].to_numpy() == 7))
-    syn_flood = df["syn_flags"].to_numpy() > 5
-    pred = (high_rate | rogue_write | syn_flood).astype(int)
-    score = high_rate.astype(float) + rogue_write.astype(float) + syn_flood.astype(float)
-    return pred, score
 
 
 def _auc(y_true: np.ndarray, y_score: np.ndarray) -> float:
@@ -137,14 +126,7 @@ def train_model(df: pd.DataFrame, key: str, contamination: float = 0.04,
     y_test = test_df["label"].to_numpy()
     notes: list[str] = []
 
-    if key == "signature":
-        y_pred, y_score = signature_predict(test_df)
-        model = None
-        imp = pd.DataFrame({"feature": FEATURE_COLUMNS, "importance": 0.0})
-        predicted_class = None
-        notes.append("Простые правила не видят новые типы атак и чувствительны к порогам.")
-
-    elif key == "isolation_forest":
+    if key == "isolation_forest":
         fit_df = train_df[train_df["label"] == 0] if (if_train_on == "normal_only" and (y_train == 0).any()) else train_df
         pipe = Pipeline([
             ("scaler", StandardScaler()),
@@ -245,10 +227,7 @@ def predict_flows(result: ModelResult, df: pd.DataFrame) -> pd.DataFrame:
     X = out[FEATURE_COLUMNS].fillna(0)
     label_col = "label" if "label" in out.columns else None
 
-    if result.key == "signature":
-        pred, score = signature_predict(out)
-        cls = np.array(["—"] * len(out))
-    elif result.key == "isolation_forest":
+    if result.key == "isolation_forest":
         raw = -result.model.decision_function(X)
         pred = (raw > 0).astype(int)
         score = 1.0 / (1.0 + np.exp(-np.clip(raw, -20, 20) * 2.0))
